@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>The Spud Squisher</title>
+    <style>
+        body {
+            background-color: #e0e4d6; /* A sickly green-ish color */
+            color: #333;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            text-align: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .game-container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            border: 5px solid #a37f5b; /* Potato skin brown */
+            width: 90%;
+            max-width: 600px;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 {
+            color: #5d4037; /* Dark brown */
+            text-shadow: 2px 2px #c9b19e;
+            font-size: 2.5em;
+            animation: bounce 1s infinite;
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: #6a0dad; /* Purple */
+        }
+
+        .potato-container {
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 250px;
+        }
+
+        #potato {
+            cursor: pointer;
+            width: 250px;
+            height: auto;
+            transition: transform 0.1s ease-out, filter 0.2s ease-in-out;
+            will-change: transform;
+            position: relative;
+            z-index: 100;
+            -webkit-user-drag: none;
+            user-select: none;
+        }
+
+        #potato:hover {
+            transform: scale(1.05) rotate(5deg);
+        }
+
+        #potato:active {
+            transform: scale(0.9) translateY(10px);
+        }
+
+        .pulsate-glow {
+            animation: pulsate 2s infinite ease-in-out;
+        }
+
+        .message-container {
+            margin-top: 20px;
+            height: 50px;
+            position: relative;
+            z-index: 15;
+        }
+
+        #message {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #8b4513; /* SaddleBrown */
+            text-shadow: 1px 1px #fff;
+        }
+
+        .combo-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 2em;
+            font-weight: bold;
+            color: #ff4500;
+            text-shadow: 2px 2px #fff;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+            z-index: 20;
+        }
+
+        .combo-active {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+
+        .squish-effect {
+            animation: squish 0.2s forwards;
+        }
+
+        .sprout {
+            position: absolute;
+            font-size: 2.5em;
+            pointer-events: none;
+            animation: sproutFloat 2s forwards;
+            opacity: 0;
+            z-index: 200;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulsate {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px #a37f5b); }
+            50% { transform: scale(1.05); filter: drop-shadow(0 0 20px #a37f5b); }
+        }
+
+        @keyframes squish {
+            0% { transform: scale(1.0); }
+            50% { transform: scale(1.2, 0.8) rotate(5deg); }
+            100% { transform: scale(1.0); }
+        }
+
+        @keyframes sproutFloat {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+
+        .floating-text {
+            position: absolute;
+            font-size: 2em;
+            font-weight: bold;
+            color: #8b0000;
+            text-shadow: 1px 1px #fff;
+            pointer-events: none;
+            animation: float 1.5s ease-out forwards;
+            z-index: 101;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 1; }
+            50% { transform: translateY(-20px) translateX(10px); opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🥔 The Spud Squisher 🥔</h1>
+        <div class="stats-container">
+            <p>Score: <span id="score">0</span></p>
+            <p>Squishes: <span id="squishes">0</span></p>
+            <p>Power: <span id="powerLevel">1</span>x</p>
+        </div>
+        <div class="potato-container">
+            <img src="https://em-content.zobj.net/source/microsoft-teams/337/potato_1f954.png" alt="A lumpy potato" id="potato" class="pulsate-glow">
+        </div>
+        <div class="message-container">
+            <p id="message"></p>
+        </div>
+        <div id="comboCounter" class="combo-counter"></div>
+    </div>
+
+    <audio id="squishSound" src="https://assets.mixkit.co/sfx/preview/mixkit-squishy-or-slimey-pop-2015.mp3"></audio>
+    <audio id="comboSound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-bonus-chime-and-ding-1994.mp3"></audio>
+    <audio id="eventSound" src="https://assets.mixkit.co/sfx/preview/mixkit-retro-game-notification-sound-212.mp3"></audio>
+    <audio id="negativeEventSound" src="https://assets.mixkit.co/sfx/preview/mixkit-negative-game-buzz-306.mp3"></audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const potato = document.getElementById('potato');
+            const scoreDisplay = document.getElementById('score');
+            const squishesDisplay = document.getElementById('squishes');
+            const messageDisplay = document.getElementById('message');
+            const comboCounter = document.getElementById('comboCounter');
+            const powerLevelDisplay = document.getElementById('powerLevel');
+            const gameContainer = document.querySelector('.game-container');
+
+            const squishSound = document.getElementById('squishSound');
+            const comboSound = document.getElementById('comboSound');
+            const eventSound = document.getElementById('eventSound');
+            const negativeEventSound = document.getElementById('negativeEventSound');
+
+            const originalPotatoSrc = 'https://em-content.zobj.net/source/microsoft-teams/337/potato_1f954.png';
+            const transformations = [
+                { src: 'https://em-content.zobj.net/source/microsoft-teams/337/french-fries_1f35f.png', name: 'French Fries' },
+                { src: 'https://em-content.zobj.net/source/microsoft-teams/337/cooked-rice_1f35a.png', name: 'Mashed Rice?' },
+                { src: 'https://em-content.zobj.net/source/microsoft-teams/337/hot-dog_1f32d.png', name: 'A Hot Dog?' }
+            ];
+
+            let score = 0;
+            let squishes = 0;
+            let comboCount = 0;
+            let lastClickTime = Date.now();
+            let clickMultiplier = 1;
+            let potatoPowerLevel = 1;
+
+            // Prevent zooming on touch devices
+            document.addEventListener('gesturestart', (e) => e.preventDefault());
+            document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+            potato.addEventListener('click', (event) => {
+                playSound(squishSound);
+                const currentTime = Date.now();
+                
+                if (currentTime - lastClickTime < 250) {
+                    comboCount++;
+                    if (comboCount > 2 && comboCount % 5 === 0) {
+                        playSound(comboSound);
+                    }
+                } else {
+                    comboCount = 0;
+                }
+                lastClickTime = currentTime;
+
+                let points = potatoPowerLevel * clickMultiplier;
+                
+                if (comboCount > 2) {
+                    points += Math.floor(comboCount / 3) * potatoPowerLevel;
+                    comboCounter.textContent = `COMBO x${comboCount} (+${Math.floor(comboCount / 3) * potatoPowerLevel})`;
+                    comboCounter.classList.add('combo-active');
+                } else {
+                    comboCounter.classList.remove('combo-active');
+                }
+
+                squishes++;
+                score += points;
+                updateStats();
+                createFloatingText(`+${points}`, event);
+                
+                if (Math.random() < 0.1) {
+                    triggerWeirdEvent();
+                }
+            });
+
+            function updateStats() {
+                scoreDisplay.textContent = score;
+                squishesDisplay.textContent = squishes;
+                powerLevelDisplay.textContent = potatoPowerLevel;
+            }
+
+            function createFloatingText(text, event, color = '#8b0000', fontSize = '2em') {
+                const floatingText = document.createElement('div');
+                floatingText.textContent = text;
+                floatingText.classList.add('floating-text');
+                floatingText.style.color = color;
+                floatingText.style.fontSize = fontSize;
+                
+                floatingText.style.left = `${event.clientX}px`;
+                floatingText.style.top = `${event.clientY}px`;
+                
+                document.body.appendChild(floatingText);
+                
+                setTimeout(() => {
+                    floatingText.remove();
+                }, 1500);
+            }
+
+            function playSound(audioElement) {
+                if (audioElement) {
+                    audioElement.currentTime = 0;
+                    audioElement.play().catch(e => console.log("Audio play failed:", e));
+                }
+            }
+
+            const weirdEvents = [
+                {
+                    message: "A tiny potato sprout appears!",
+                    action: () => {
+                        score += 25 * potatoPowerLevel;
+                        updateStats();
+                        showMessage('+25 score from the sprout!');
+                        playSound(eventSound);
+                        createSproutEffect();
+                    }
+                },
+                {
+                    message: "The potato screams... and multiplies your score!",
+                    action: () => {
+                        score *= 2;
+                        updateStats();
+                        showMessage('Score doubled!');
+                        playSound(eventSound);
+                    }
+                },
+                {
+                    message: "A gluttonous worm steals your score!",
+                    action: () => {
+                        let stolen = Math.min(score, 50 * potatoPowerLevel);
+                        score = Math.max(0, score - stolen);
+                        updateStats();
+                        showMessage(`-${stolen} score stolen by a worm!`);
+                        playSound(negativeEventSound);
+                    }
+                },
+                {
+                    message: "The potato turns into mashed something else!",
+                    action: () => {
+                        const originalClass = potato.className;
+                        const randomTransformation = transformations[Math.floor(Math.random() * transformations.length)];
+                        
+                        potato.src = randomTransformation.src;
+                        potato.style.animation = 'squish 0.2s forwards';
+                        showMessage(`The potato is now ${randomTransformation.name}!`);
+                        playSound(eventSound);
+                        
+                        setTimeout(() => {
+                            potato.src = originalPotatoSrc;
+                            potato.style.animation = 'none';
+                        }, 5000);
+                    }
+                },
+                {
+                    message: "A cosmic spud blesses your potato! Permanent power-up!",
+                    action: () => {
+                        potatoPowerLevel++;
+                        updateStats();
+                        showMessage(`Potato Power Level increased to ${potatoPowerLevel}x!`);
+                        playSound(eventSound);
+                    }
+                }
+            ];
+
+            function showMessage(msg) {
+                messageDisplay.textContent = msg;
+                setTimeout(() => {
+                    messageDisplay.textContent = '';
+                }, 4000);
+            }
+
+            function triggerWeirdEvent() {
+                const randomEvent = weirdEvents[Math.floor(Math.random() * weirdEvents.length)];
+                showMessage(randomEvent.message);
+                randomEvent.action();
+            }
+
+            function createSproutEffect() {
+                const sprout = document.createElement('div');
+                sprout.textContent = '🌿';
+                sprout.classList.add('sprout');
+                sprout.style.left = `${potato.offsetLeft + potato.offsetWidth / 2}px`;
+                sprout.style.top = `${potato.offsetTop}px`;
+                gameContainer.appendChild(sprout);
+
+                setTimeout(() => {
+                    sprout.remove();
+                }, 2000);
+            }
+
+            updateStats();
+        });
+    </script>
+</body>
+</html>
